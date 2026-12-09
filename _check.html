@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>layout check</title>
+<style>body{font:14px/1.5 monospace;margin:0;padding:8px}pre{white-space:pre-wrap}#stage{display:flex;gap:8px;align-items:flex-start;margin-top:8px}</style>
+<body>
+<pre id="out">running…</pre>
+<div id="stage"></div>
+<script>
+const widths=[320,360,390,430,768,1024,1280];
+const results=[];
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+async function check(w){
+  const f=document.createElement('iframe');
+  f.style.cssText='width:'+w+'px;height:900px;border:1px solid #ccc;position:absolute;left:-20000px;top:0';
+  f.src='index.html';
+  document.body.appendChild(f);
+  await Promise.race([new Promise(r=>{f.onload=r;}), wait(10000)]);
+  const win=f.contentWindow, d=f.contentDocument;
+  const errs=[];
+  win.addEventListener('error',e=>errs.push(String(e.message)));
+  await wait(1500);
+  const docEl=d.documentElement;
+  const bad=[...d.querySelectorAll('body *')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.right>docEl.clientWidth+1;})
+    .map(e=>e.tagName.toLowerCase()+'.'+(typeof e.className==='string'?e.className.split(' ')[0]:''));
+  const r={w,clientW:docEl.clientWidth,scrollW:docEl.scrollWidth,bodyScrollW:d.body.scrollWidth,
+    overflow:docEl.scrollWidth-docEl.clientWidth,lessons:d.querySelectorAll('section.lesson').length,
+    tabs:d.querySelectorAll('#tabs .tab').length,title:d.getElementById('cv-title').textContent,
+    errors:errs.slice(0,5),offenders:[...new Set(bad)].slice(0,8)};
+  results.push(r);
+  f.remove();
+  return r;
+}
+async function run(){
+  for(const w of widths){ await check(w); document.getElementById('out').textContent=JSON.stringify(results,null,1); }
+  // visible mobile preview for a screenshot
+  const f=document.createElement('iframe');
+  f.style.cssText='width:390px;height:820px;border:1px solid #999';
+  f.src='index.html';
+  document.getElementById('stage').appendChild(f);
+}
+run();
+</script>
+</body></html>
